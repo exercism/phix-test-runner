@@ -1,7 +1,5 @@
 {
-  "version": 1,
-  "status": "fail",
-  "message": "/opt/test-runner/tests/empty-file/test.exw:20
-      test_equal(leap(year),expected,desc)
-                 ^ undefined identifier leap"
+ "version":1,
+ "status":"fail",
+ "message":"/opt/test-runner/tests/empty-file/test.exw:20\n    test_equal(leap(year),expected,desc)\n               ^ undefined identifier leap"
 }

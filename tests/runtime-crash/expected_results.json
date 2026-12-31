@@ -1,0 +1,5 @@
+{
+ "version":1,
+ "status":"fail",
+ "message":"/opt/test-runner/tests/runtime-crash/leap.e:3\nplease implement \"leap\" for \\centuries"
+}

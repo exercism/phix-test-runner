@@ -33,6 +33,10 @@ echo "${slug}: testing..."
 
 # Run the tests for the provided implementation file and redirect stdout and
 # stderr to capture it
-p bin/run.exw "${slug}" ${solution_dir} "${output_dir}"
+p bin/run.exw "${slug}" "${solution_dir}" "${output_dir}"
+
+if [ ! -s "${results_file}" ]; then
+    printf '{\n "version":1,\n "status":"error",\n "message":"The test runner failed unexpectedly."\n}\n' > "${results_file}"
+fi
 
 echo "${slug}: done"
