@@ -2,6 +2,15 @@
 without trace
 include builtins/json.e 
 
+function json_escape(string s)
+    s = substitute(s,`\`,`\\`)
+    s = substitute(s,`"`,`\"`)
+    s = substitute(s,"\n",`\n`)
+    s = substitute(s,"\r",`\r`)
+    s = substitute(s,"\t",`\t`)
+    return s
+end function
+
 procedure process()
     sequence cl = command_line()
     integer cll = length(cl)
@@ -14,7 +23,8 @@ procedure process()
            sol_dir = get_proper_path(exercise_folder),
            out_dir = get_proper_path(cl[5]),
            test_src = join_path({sol_dir, "test.exw"}),
-           res_file = join_path({out_dir, "results.json"})
+           res_file = join_path({out_dir, "results.json"}),
+           raw_file = join_path({out_dir, "results.out"})
 
     if not file_exists(sol_dir) then
         crash("%s does not exist",{sol_dir})
@@ -29,19 +39,22 @@ procedure process()
 --  printf(1, "%s: testing...\n", {slug})
 
     assert(chdir(sol_dir),"cannot chdir to %s",{sol_dir})
-    string cmd = sprintf(`p -nopause %s > "%s" 2>&1`, {test_src, res_file})
+    string cmd = sprintf(`p -nopause %s > "%s" 2>&1`, {test_src, raw_file})
 
     integer res = system_exec(cmd,4) -- (4 === result/wait and redirect/builtin)
 
-    object lines = get_text(res_file,GT_LF_STRIPPED)
+    object lines = get_text(raw_file,GT_LF_STRIPPED)
+    {} = delete_file(raw_file)
 
     string status = "pass", message = ""
 
     if atom(lines) then
         status = "error"
+        message = "The tests did not produce any output."
     else
+        sequence raw_lines = lines
 --printf(1,"DATA:\n%s\n",{join(lines,"<\n")})
-        integer begins_hat = 0, begins_3 = 0, crashmsg = false
+        integer begins_hat = 0, begins_3 = 0, crashmsg = 0
         for i,l in lines do
             if begins_hat=0
             and begins("^",trim_head(l)) then
@@ -53,14 +66,20 @@ procedure process()
                 exit
             elsif match("passed: ",l) then
                 lines[i] = ""
-            elsif i=5 and begins("--> see ",l) then
-                crashmsg = true
+            elsif begins("--> see ",l) then
+                -- runtime crash, possibly after some tests have passed
+                crashmsg = i
                 exit
             end if
         end for
         if crashmsg then
             status = "fail"
-            message = lines[3]
+            -- the crash block is "<file>:<line>", message, blank, "--> see"
+            integer last = crashmsg-1
+            while last>=1 and lines[last]="" do last -= 1 end while
+            integer first = last
+            while first>1 and lines[first-1]!="" do first -= 1 end while
+            message = join(lines[first..last],'\n')
         elsif begins_3
            or begins_hat then
             -- compilation error
@@ -85,13 +104,14 @@ procedure process()
                 end if
             end for
         end if
+
+        if status="pass" and res!=0 then
+            status = "error"
+            message = join(raw_lines,'\n')
+        end if
     end if
 
-    // if status is still "pass" then res //must// be 0, shirley:
-    assert(status!="pass" or res==0,"pass with res=%d??",{res})
-    
---19/1/25: bit of a hack, in 1.0.6 print_json() will do this automatically if rqd
-    message = substitute(message,'"',`\"`)
+    message = json_escape(message)
     sequence json = {JSON_OBJECT, {"version", 1}, {"status", status}, {"message", message}}
     integer ofn = open(res_file,"w")
     object pjres = print_json(ofn, json) -- (separate line so available for debugging)
