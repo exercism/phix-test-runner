@@ -1,4 +1,5 @@
 /tests/**/*/results.json
+/tests/**/*/ex.err
 /tests/all-fail/backup
 /tests/empty-file/backup
 /tests/partial-fail/backup
